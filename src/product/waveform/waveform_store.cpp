@@ -7,6 +7,8 @@
 #include <utility>
 
 namespace dqm_gateway {
+void WaveformStore::clear() { std::unique_lock lock(mutex_); waveforms_.clear(); bytes_=0; }
+
 
 WaveformStore::WaveformStore(
     std::size_t maximum_bytes,

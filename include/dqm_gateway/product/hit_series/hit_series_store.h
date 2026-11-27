@@ -28,6 +28,7 @@ struct HitSeriesSnapshot {
 
 class HitSeriesStore final : public DataStore {
 public:
+    void clear() override;
     HitSeriesStore(
         std::size_t maximum_bytes,
         std::size_t maximum_series,

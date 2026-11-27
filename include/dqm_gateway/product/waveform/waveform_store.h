@@ -29,6 +29,7 @@ struct WaveformSnapshot {
 
 class WaveformStore final : public DataStore {
 public:
+    void clear() override;
     WaveformStore(
         std::size_t maximum_bytes,
         std::size_t maximum_waveforms,

@@ -7,6 +7,8 @@
 #include <utility>
 
 namespace dqm_gateway {
+void HitSeriesStore::clear() { std::unique_lock lock(mutex_); series_.clear(); bytes_=0; }
+
 
 HitSeriesStore::HitSeriesStore(
     std::size_t maximum_bytes,

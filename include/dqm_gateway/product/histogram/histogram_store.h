@@ -25,10 +25,13 @@ struct HistogramSnapshot {
     std::vector<double> edges;
     std::vector<double> counts;
     std::vector<double> sumw2;
+    std::uint64_t reset_generation{0};
 };
 
 class HistogramStore final : public DataStore {
 public:
+    void clear() override;
+    void reset_item(const std::string& name, std::uint64_t generation) override;
     HistogramStore(
         std::size_t maximum_view_bytes,
         std::size_t maximum_histograms,
@@ -49,6 +52,8 @@ public:
     [[nodiscard]] std::size_t stored_bytes() const override;
 
 private:
+    void erase_baselines(const std::string& name);
+    std::unordered_map<std::string,std::uint64_t> generations_;
     struct BaselineKey {
         std::string histogram;
         std::string baseline;

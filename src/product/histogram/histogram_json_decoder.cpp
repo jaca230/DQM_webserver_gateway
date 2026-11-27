@@ -40,6 +40,7 @@ void HistogramJsonDecoder::decode(const Product& product) {
     decoded.reserve(histograms.size());
     for (const auto& item : histograms) {
         HistogramSnapshot histogram;
+        histogram.reset_generation = item.value("reset-generation",std::uint64_t{0});
         histogram.name = item.at("name").get<std::string>();
         histogram.title = item.value("title", histogram.name);
         histogram.units = item.value("units", std::string{});

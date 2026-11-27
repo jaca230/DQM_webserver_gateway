@@ -8,6 +8,8 @@
 #include <stdexcept>
 
 namespace dqm_gateway {
+void HistogramStore::clear() { std::unique_lock lock(mutex_); histograms_.clear(); generations_.clear(); baselines_.clear(); view_bytes_=0; baseline_bytes_=0; }
+
 
 HistogramStore::HistogramStore(
     std::size_t maximum_view_bytes,
@@ -71,9 +73,12 @@ void HistogramStore::update(std::vector<HistogramSnapshot> histograms) {
     accepted.reserve(histograms.size());
 
     for (auto& histogram : histograms) {
+        const auto floor=generations_.find(histogram.name);
+        if(floor!=generations_.end() && histogram.reset_generation<floor->second) continue;
         const auto existing = histograms_.find(histogram.name);
+        if(existing!=histograms_.end() && existing->second.reset_generation>histogram.reset_generation) continue;
         if (existing != histograms_.end() && existing->second.sequence > histogram.sequence &&
-            existing->second.epoch == histogram.epoch) {
+            existing->second.epoch == histogram.epoch && existing->second.reset_generation == histogram.reset_generation) {
             continue;
         }
         const auto staged = staged_bytes.find(histogram.name);
@@ -97,6 +102,9 @@ void HistogramStore::update(std::vector<HistogramSnapshot> histograms) {
     }
     view_bytes_ = projected_bytes;
     for (auto& histogram : accepted) {
+        const auto previous=histograms_.find(histogram.name);
+        if(previous!=histograms_.end() && previous->second.reset_generation!=histogram.reset_generation) erase_baselines(histogram.name);
+        generations_[histogram.name]=histogram.reset_generation;
         const auto name = histogram.name;
         histograms_.insert_or_assign(name, std::move(histogram));
     }
@@ -149,7 +157,7 @@ nlohmann::json HistogramStore::view(
     auto counts = current.counts;
     auto sumw2 = current.sumw2;
     if (baseline) {
-        if (baseline->definition != current.definition || baseline->epoch != current.epoch ||
+        if (baseline->definition != current.definition || baseline->epoch != current.epoch || baseline->reset_generation != current.reset_generation ||
             baseline->edges != current.edges || baseline->counts.size() != current.counts.size()) {
             throw std::logic_error("Histogram baseline belongs to a different definition or epoch");
         }
@@ -192,6 +200,7 @@ nlohmann::json HistogramStore::view(
         {"units", current.units},
         {"definition", current.definition},
         {"epoch", current.epoch},
+        {"reset-generation", current.reset_generation},
         {"sequence", current.sequence},
         {"generated-at-unix-ns", current.generated_at_unix_ns},
         {"baseline", baseline_name ? nlohmann::json(*baseline_name) : nlohmann::json(nullptr)},
@@ -240,3 +249,20 @@ std::size_t HistogramStore::stored_bytes() const {
 }
 
 }  // namespace dqm_gateway
+
+namespace dqm_gateway {
+void HistogramStore::erase_baselines(const std::string& name) {
+    for(auto it=baselines_.begin();it!=baselines_.end();) {
+        if(it->first.histogram==name) {baseline_bytes_-=storage_bytes(it->second);it=baselines_.erase(it);} else ++it;
+    }
+}
+void HistogramStore::reset_item(const std::string& name,std::uint64_t generation) {
+    std::unique_lock lock(mutex_);
+    const auto previous=generations_.find(name);
+    if(previous!=generations_.end() && previous->second>=generation)return;
+    if(previous==generations_.end() && generations_.size()>=maximum_histograms_)throw std::length_error("Histogram reset target limit reached");
+    const auto histogram=histograms_.find(name);
+    if(histogram!=histograms_.end()){view_bytes_-=storage_bytes(histogram->second);histograms_.erase(histogram);}
+    erase_baselines(name);generations_[name]=generation;
+}
+}

@@ -288,3 +288,23 @@ The committed `config/config.json` is the normal runtime policy and already
 allows the local React development server and MIDAS page on port 8080. Raw
 capacity tests use the separately committed `config/benchmark.json`; generated
 benchmark artifacts contain results, never gateway configuration.
+
+### Publisher histogram reset generations
+
+`pioneer-dqm-reset-v1` is a publisher-to-gateway lifecycle product, not a public
+write endpoint. Newer sidecar epochs clear monitoring stores and histogram
+baselines; older epoch snapshots are ignored. Regular waveform, histogram,
+hit-series and ATAR products also carry the epoch, so a new snapshot establishes
+the reset even if its marker was missed. Final run snapshots remain available
+until the publisher starts the next run with reset enabled or requests a manual
+reset. The publisher's separate loopback operator panel controls this policy.
+The current monitoring namespace is shared by a gateway instance; run independent
+pipelines with separate gateway instances.
+
+Reset markers may carry a `targets` array containing `kind`, `name` and
+`generation`. These clear only the selected histogram/ATAR entries, leaving
+unrelated views and baselines intact. A retained per-target revision rejects
+late older snapshots even while the selected entry is absent. Ordinary snapshots
+with a newer revision also invalidate the selected histogram's baselines, so
+missed/duplicate markers are handled without restoring old counts. Legacy
+products without `reset-generation` default to revision zero.
