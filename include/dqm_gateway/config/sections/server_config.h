@@ -15,6 +15,7 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "server"; }
     void parse(const nlohmann::json& value) override;
 
+    std::string publisher_control_url{"http://127.0.0.1:8090"};
     std::string address{"127.0.0.1"};
     std::uint16_t port{8000};
     std::size_t threads{2};

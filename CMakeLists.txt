@@ -67,6 +67,7 @@ add_library(dqm_gateway_core SHARED
   src/api/context/api_context.cpp
   src/api/route/api_route_registry.cpp
   src/api/route/data/data_route.cpp
+  src/api/route/system/control_route.cpp
   src/api/route/system/catalog_route.cpp
   src/api/route/system/health_route.cpp
   src/api/route/system/metrics_route.cpp

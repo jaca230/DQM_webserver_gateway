@@ -62,7 +62,7 @@ bool DataProductRegistry::ingest(const Product &product) const {
                 throw std::invalid_argument("Reset requires a monitoring epoch");
             if(reset && value.contains("targets")) {
                 const auto& targets=value.at("targets");
-                if(!targets.is_array() || targets.empty() || targets.size()>512)throw std::invalid_argument("Invalid reset targets");
+                if(!targets.is_array() || targets.empty() || targets.size()>4096)throw std::invalid_argument("Invalid reset targets");
                 for(const auto& target:targets) {
                     if((target.at("kind")!="histogram" && target.at("kind")!="atar") ||
                        !target.at("name").is_string() || !target.at("generation").is_number_unsigned() || target.at("generation")==0)

@@ -308,3 +308,37 @@ late older snapshots even while the selected entry is absent. Ordinary snapshots
 with a newer revision also invalidate the selected histogram's baselines, so
 missed/duplicate markers are handled without restoring old counts. Legacy
 products without `reset-generation` default to revision zero.
+
+## Shared pipeline control API
+
+The custom React control tab uses these bounded routes:
+
+| Method | Route | Purpose |
+| --- | --- | --- |
+| GET | `/api/v1/control/status` | Live publisher state and command receipts |
+| GET | `/api/v1/control/targets` | Registered reset targets and live source configuration |
+| POST | `/api/v1/control/catalog` | Refresh read-only Gaudi target registration (`{}`) |
+| POST | `/api/v1/control/settings` | Publication cadence and automatic reset policy |
+| POST | `/api/v1/control/reset` | Reset all (`{}`) or selected `targets` |
+| POST | `/api/v1/control/plot` | Apply `target` and `configuration`, clearing that plot |
+
+Mutating POSTs require `X-DQM-Password` (default `pioneer`) and
+`X-DQM-Confirmed: true`. Both gateway and publisher enforce these requirements.
+Set `PIONEER_DQM_CONTROL_PASSWORD` for both processes to override the default.
+Passwords are not returned in status, stored in the frontend, or forwarded in
+URLs. Responses disable caching. Browser origins must match `allowed-origins`;
+control preflights allow only the required headers/methods. The existing HTTP
+rate limiter applies to control requests too.
+
+The optional server setting `publisher-control-url` defaults to
+`http://127.0.0.1:8090` and accepts only an explicit loopback HTTP port. Clients
+cannot select an upstream URL. Forwarding is asynchronous and has a three-second
+timeout. A publisher outage returns 502. HTTP 202 means queued: clients must
+match its `id` to `command-results` in status before reporting success.
+
+Grouped plot controls use one searchable detector/path tree for resets and
+settings. Compatible selections share an editor; only edited fields are sent.
+Mixed plot types can reset together but cannot share settings. Pulse-integral
+bounds offer fixed limits or a fresh sample-based calibration with independent
+lower/upper sigma widths (for example minus 2 sigma/plus 1 sigma). Other plots
+retain their data. Batch controls support 4096 targets with a 1 MiB payload.

@@ -1,4 +1,5 @@
 #include "dqm_gateway/api/http_api.h"
+#include "dqm_gateway/api/route/system/control_route.h"
 #include "dqm_gateway/api/live_websocket_controller.h"
 #include "dqm_gateway/api/context/api_context.h"
 #include "dqm_gateway/api/route/api_route_registry.h"
@@ -124,9 +125,16 @@ int main(int argc, char** argv) {
         dqm_gateway::ApiRouteRegistry routes(api_context);
         products.register_routes(routes);
         dqm_gateway::register_system_routes(routes, sources, products, metrics);
+        routes.add(std::make_unique<dqm_gateway::ControlRoute>(config.server().publisher_control_url, config.server().allowed_origins));
         dqm_gateway::HttpApi api(routes);
         api.register_routes();
 
+        // Use the control route's explicit origin allowlist instead of Drogon's
+        // generic OPTIONS response, which reflects arbitrary requested origins.
+        drogon::app().registerPreRoutingAdvice([](const drogon::HttpRequestPtr& request) {
+            if(request->method()==drogon::Options && request->path().rfind("/api/v1/control/",0)==0)
+                request->attributes()->insert("drogon.customCORShandling",true);
+        });
         const auto allowed_origins = config.server().allowed_origins;
         drogon::app().registerPostHandlingAdvice(
             [allowed_origins](
@@ -138,6 +146,7 @@ int main(int argc, char** argv) {
                         allowed_origins.end()) {
                     response->addHeader("Access-Control-Allow-Origin", origin);
                     response->addHeader("Vary", "Origin");
+
                 }
             });
 

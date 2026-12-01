@@ -1,4 +1,5 @@
 #include "dqm_gateway/config/gateway_config.h"
+#include "dqm_gateway/api/route/system/control_route.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -55,3 +56,12 @@ TEST_CASE("Gateway configuration rejects unknown keys") {
         std::invalid_argument);
 }
 
+
+TEST_CASE("Control proxy configuration is typed and restricts upstream to a loopback port") {
+    TemporaryConfig file(R"({"server":{"publisher-control-url":"http://127.0.0.1:8095"}})");
+    const auto config=dqm_gateway::GatewayConfig::from_file(file.path());
+    CHECK(config.server().publisher_control_url=="http://127.0.0.1:8095");
+    CHECK_NOTHROW(dqm_gateway::ControlRoute(config.server().publisher_control_url,{}));
+    for(const std::string url:{"http://example.com:8090","http://127.0.0.1:8090@other.invalid","http://localhost:0","http://localhost:65536","https://localhost:8090","http://127.0.0.1:8090/path"})
+        CHECK_THROWS(dqm_gateway::ControlRoute(url,{}));
+}
